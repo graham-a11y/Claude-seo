@@ -1,12 +1,12 @@
 ---
 name: seo-audit
-description: "Full website SEO audit with parallel subagent delegation. Crawls up to 500 pages, detects business type, delegates to up to 15 specialists (8 always + 7 conditional), generates health score. Use when user says audit, full SEO check, analyze my site, or website health check."
+description: "Full website SEO audit with parallel subagent delegation. Crawls up to 500 pages, detects business type, delegates to up to 15 specialists (8 always + 7 conditional), generates SEO Foundation Coverage Score. Use when user says audit, full SEO check, analyze my site, or website health check."
 user-invokable: true
 argument-hint: "[url]"
 license: MIT
 metadata:
   author: AgriciDaniel
-  version: "2.0.0"
+  version: "1.9.9"
   category: seo
 ---
 
@@ -33,8 +33,17 @@ metadata:
    - `seo-sxo` -- Search experience analysis: page-type mismatch, user stories, persona scoring (always include in full audits)
    - `seo-drift` -- Drift analysis: compare against stored baseline (spawn when drift baseline exists for the URL via `python scripts/drift_history.py <url>`)
    - `seo-ecommerce` -- Product schema, marketplace intelligence (spawn when E-commerce industry detected)
-5. **Score** -- aggregate into SEO Health Score (0-100)
+5. **Score** -- aggregate into SEO Foundation Coverage Score (0-100)
 6. **Report** -- generate prioritized action plan
+
+## About the SEO Foundation Coverage Score
+
+This score measures how many SEO best-practice checkpoints your site hits. **It does NOT predict rankings.** A 100/100 site can still not rank if its content doesn't match search intent or lacks backlinks. A 40/100 site can rank #1 if its content is the best match for the query. Use this score to find gaps in your SEO foundation, not to measure SEO success or compare against competitors.
+
+The score is most useful for:
+- Triaging where to focus effort first
+- Tracking whether your foundation is improving over time
+- Spotting regressions after deployments (drift monitoring)
 
 ## Crawl Configuration
 
@@ -66,24 +75,40 @@ Delay between requests: 1 second
 | AI Search Readiness | 10% |
 | Images | 5% |
 
+## Sampling Rules (v2.1)
+
+Subagents must follow these coverage requirements. The orchestrator enforces them:
+
+1. **Content quality**: analyze at least max(10, 20% of crawled URLs). Must include ≥1 page from each detected template/route group (homepage, blog, service, product, location, etc.).
+2. **Technical SEO**: sweep all templates for X-Robots-Tag, canonical consistency, and trailing-slash policy. Sample at least 20% of URLs for individual page checks.
+3. **All subagents** must declare in their output:
+   - "Analyzed X of Y total pages (Z% coverage)"
+   - "Templates covered: [list]"
+   - "Confidence: High (>50%) / Medium (20-50%) / Low (<20%)"
+
 ## Report Structure
 
 ### Executive Summary
-- Overall SEO Health Score (0-100)
+- Overall SEO Foundation Coverage Score (0-100)
 - Business type detected
 - Top 5 critical issues
 - Top 5 quick wins
 
 ### Technical SEO
-- Crawlability issues
-- Indexability problems
+- **Audit Scope** — pages tested, templates covered, confidence level
+- Crawlability issues (robots.txt, sitemaps, X-Robots-Tag, JS rendering, crawl depth, orphan pages)
+- Indexability problems (canonical validity, redirect chains, parameter handling, soft 404s)
 - Security concerns
 - Core Web Vitals status
 
 ### Content Quality
-- E-E-A-T assessment
-- Thin content pages
-- Duplicate content issues
+- **Audit Scope** — pages analyzed, templates covered, confidence level
+- Thin-page report (word-count distribution, pages below type minimums)
+- E-E-A-T assessment with evidence for each factor
+- Cannibalisation report (flagged page pairs, similarity %, overlapping keywords)
+- Duplicate/near-duplicate content (templated pages with >70% similarity)
+- Heading hierarchy quality (skips, multiple H1s, decorative headings)
+- Meta description quality at scale (missing, truncated, duplicated)
 - Readability scores
 
 ### On-Page SEO

@@ -34,9 +34,10 @@ See the AI Crawler Management section in `seo-technical` skill for crawler token
 ## Output Format
 
 Provide a structured report with:
+- **Audit Scope** — number of pages tested, templates/types covered, confidence level (High >50%, Medium 20-50%, Low <20% coverage)
 - Pass/fail status per category
 - Technical score (0-100)
-- Prioritized issues (Critical → High → Medium → Low)
+- Prioritized issues (Critical → High → Medium → Low) with severity gating applied per rules below
 - Specific recommendations with implementation details
 
 ## Categories to Analyze
@@ -51,6 +52,46 @@ Provide a structured report with:
 8. JavaScript Rendering (CSR vs SSR)
 9. IndexNow Protocol (Bing, Yandex, Naver)
 
-## Fetching pages (v2.0.0)
+## Severity Gating Rules (v2.1)
 
-Use `python scripts/render_page.py <URL> --mode auto --json` for page HTML. `auto` does a raw fetch and only spins up Playwright when an SPA shell is detected; use `--mode always` to force a render or `--mode never` to skip Playwright entirely. The JSON exposes `raw_content` (pre-JS), `content` (post-JS), `is_spa`, `extracted_text` (boilerplate-stripped via trafilatura), and `publication_date` (htmldate). SSRF and DNS-rebinding protection live in `scripts/url_safety.py` — never call `requests.get` directly on user-supplied URLs.
+Never assign Critical severity by default for missing artifacts. Apply context-aware gating:
+
+### robots.txt MISSING
+- **Critical**: site has /admin, /api, auth-gated paths, or faceted/filter URLs
+- **High**: site has content that should be excluded from crawl budget (staging, thin pages)
+- **Low**: simple marketing site with nothing to block — informational note only, do not score
+
+### sitemap.xml MISSING
+- **Critical**: pages > 500 OR orphan page count > 5% of total URLs
+- **High**: pages > 100 AND max crawl depth > 4
+- **Low**: small site (<100 pages) with clean internal linking — informational note only
+
+### JSON-LD / Schema MISSING
+- **Critical**: page type is Product, Recipe, Event, or LocalBusiness (Google-rich-result eligible)
+- **High**: blog/article pages where Article/BreadcrumbList schema is expected
+- **Low**: general marketing pages — note opportunity but do not score as a defect
+
+### llms.txt MISSING
+- Always **Low** — no evidence of ranking or AI citation impact. Note as future-proofing only.
+
+## Expanded Crawlability Checks (v2.1)
+
+Beyond top-level checks, audit these — they are the most common Next.js/Vercel footguns:
+
+- **X-Robots-Tag HTTP header** — invisible in page source, can noindex entire route segments via middleware/next.config. Check on every template type.
+- **Canonical target validity** — confirm canonicals point to 200-indexable URLs (not redirects, 404s, or noindexed pages). Verify host/protocol/trailing-slash match.
+- **HTTP→HTTPS redirect** — confirm http:// 301s to https://. HSTS alone doesn't protect first-hit or crawler behaviour.
+- **Host canonicalisation** — www vs non-www: one must 301 to the other. Both serving 200 = duplicate crawl space.
+- **Trailing-slash consistency** — one policy across the site. Mismatched config generates redirect hops on internal links.
+- **Soft 404 detection** — pages returning 200 with empty/error content. Check category/tag archives, empty search results.
+- **JS rendering (SSR vs CSR)** — compare raw HTML to rendered HTML. Is primary content in initial payload? Use `python scripts/render_page.py <url> --mode always --json`.
+- **404 page status** — confirm custom not-found actually returns 404, not 200.
+- **Crawl depth / orphan pages** — click depth from homepage. Flag pages with zero internal inlinks.
+- **Hreflang** — only if international/multi-locale detected; otherwise skip.
+
+## Expanded Indexability Checks (v2.1)
+
+- **Parameterised/faceted URL handling** — check if ?utm=, filter, or pagination params canonicalise correctly or create duplicate indexable space.
+- **Pagination signals** — if /blog/page/2/ exists, confirm those pages are indexable/canonical-correct rather than canonicalising to page 1.
+- **Redirect-chain depth** — verify all redirects are single-hop 301s. Flag chains (A→B→C) or redirects landing on 404/noindex.
+- **Canonical parameter resilience** — append a query param to a URL and verify the canonical doesn't mirror the parameterised URL (common CMS bug).
