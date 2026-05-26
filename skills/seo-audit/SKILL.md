@@ -38,12 +38,7 @@ metadata:
 
 ## About the SEO Foundation Coverage Score
 
-This score measures how many SEO best-practice checkpoints your site hits. **It does NOT predict rankings.** A 100/100 site can still not rank if its content doesn't match search intent or lacks backlinks. A 40/100 site can rank #1 if its content is the best match for the query. Use this score to find gaps in your SEO foundation, not to measure SEO success or compare against competitors.
-
-The score is most useful for:
-- Triaging where to focus effort first
-- Tracking whether your foundation is improving over time
-- Spotting regressions after deployments (drift monitoring)
+Measures SEO best-practice checkpoint coverage (0-100). **Does NOT predict rankings** — a 100/100 site can still not rank, a 40/100 site can rank #1. Use for triage, tracking improvement over time, and spotting regressions after deploys.
 
 ## Crawl Configuration
 
@@ -77,14 +72,10 @@ Delay between requests: 1 second
 
 ## Sampling Rules (v2.1)
 
-Subagents must follow these coverage requirements. The orchestrator enforces them:
-
-1. **Content quality**: analyze at least max(10, 20% of crawled URLs). Must include ≥1 page from each detected template/route group (homepage, blog, service, product, location, etc.).
-2. **Technical SEO**: sweep all templates for X-Robots-Tag, canonical consistency, and trailing-slash policy. Sample at least 20% of URLs for individual page checks.
-3. **All subagents** must declare in their output:
-   - "Analyzed X of Y total pages (Z% coverage)"
-   - "Templates covered: [list]"
-   - "Confidence: High (>50%) / Medium (20-50%) / Low (<20%)"
+Orchestrator enforces these:
+- **Content**: min max(10, 20% of URLs), stratified by template group. Must include ≥1 page per template type.
+- **Technical**: sweep all templates for X-Robots-Tag, canonical consistency, trailing-slash. Min 20% for per-page checks.
+- **All agents**: declare "X of Y pages (Z% coverage). Templates: [list]. Confidence: High/Med/Low."
 
 ## Report Structure
 
